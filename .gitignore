@@ -1,0 +1,35 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Test and tool caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# Generated data (keep the directory placeholder)
+data/generated/*
+!data/generated/.gitkeep
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini
