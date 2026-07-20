@@ -6,8 +6,9 @@ This is a learning project for Python, SQL, backend engineering, testing, data a
 
 - **Milestone 1: complete.** Tested deterministic CSV transaction generator.
 - **Milestone 2: implemented.** Normalized PostgreSQL schema, atomic CSV importer, validation command, indexes, SQL learning queries, offline tests, and opt-in live integration tests.
+- **Milestone 3: implemented.** Typed transaction analytics, customer/merchant/time metrics, eight explainable anomaly rules, deterministic reports, and CSV/PostgreSQL repository modes.
 
-Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). The project still does not include an API, frontend implementation, production Docker setup, authentication, machine learning, or anomaly detection.
+Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). Analytics concepts and commands are documented in [docs/analytics.md](docs/analytics.md). The project still does not include an API, frontend implementation, dashboard, production Docker setup, authentication, or machine learning.
 
 ## Project structure
 
@@ -21,6 +22,16 @@ transaction-intelligence-platform/
 │   └── tests/
 │       ├── __init__.py
 │       └── test_transaction_generator.py
+├── analytics/
+│   ├── models.py             # Immutable domain and report models
+│   ├── metrics.py            # Exact cent summaries
+│   ├── *_analytics.py        # Customer, merchant, and UTC time metrics
+│   ├── anomalies.py          # Eight explainable review rules
+│   ├── *_repository.py       # CSV/PostgreSQL source boundaries
+│   ├── reports.py
+│   ├── serialization.py
+│   ├── cli.py
+│   └── tests/
 ├── database/
 │   ├── migrations/          # PostgreSQL tables, constraints, and indexes
 │   ├── queries/             # Beginner and analytical SQL examples
@@ -123,7 +134,7 @@ Generated CSV files are ignored by Git, while `data/generated/.gitkeep` preserve
 
 ## Tests
 
-The pytest suite verifies Milestone 1 generation plus CSV parsing, header validation, enum rules, integer cents, UTC timestamps, duplicate detection, safe URL configuration, CLI parsing, database validation logic, and SQL migration contracts. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
+The pytest suite verifies Milestone 1 generation; Milestone 2 CSV parsing, database contracts, and safe URL handling; and Milestone 3 typed metrics, rolling windows, every anomaly rule, deterministic serialization, CLI behavior, and repository boundaries. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
 
 ## PostgreSQL quick start
 
@@ -145,8 +156,29 @@ Generate, import, and validate 1,000 synthetic transactions:
 
 See [database/README.md](database/README.md) for first-time PostgreSQL setup, schema concepts, PowerShell troubleshooting, example queries, integration tests, and safe manual reset instructions.
 
+## Analytics quick start
+
+CSV mode works entirely offline:
+
+```powershell
+.\.venv\Scripts\python.exe -m analytics.cli summary --csv data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m analytics.cli customers --csv data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m analytics.cli merchants --csv data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m analytics.cli time --csv data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m analytics.cli anomalies --csv data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m analytics.cli export --csv data\generated\transactions_1000.csv --output reports\milestone3
+```
+
+PostgreSQL mode uses the same analytical interpretation:
+
+```powershell
+.\.venv\Scripts\python.exe -m analytics.cli summary --database-url $env:DATABASE_URL
+```
+
+Reports treat only `approved` transactions as completed value. Rule-based anomalies are deterministic signals requiring review, never fraud verdicts. See [docs/analytics.md](docs/analytics.md) for every metric, threshold, tie-break, rolling-window rule, export format, and limitation.
+
 ## Limitations and future milestones
 
 This project is suitable for learning and local development, not financial forecasting or production payment processing. Its distributions are deliberately understandable rather than calibrated from real customer data. It does not model balances, linked refunds, time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
 
-Future milestones may add a backend API and application layer. They are not implemented here.
+Future milestones may add a backend API or dashboard. They are not implemented here, and Milestone 3 intentionally stops before either one.

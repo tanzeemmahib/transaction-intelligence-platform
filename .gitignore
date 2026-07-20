@@ -25,6 +25,9 @@ htmlcov/
 data/generated/*
 !data/generated/.gitkeep
 
+# Generated analytics reports
+reports/
+
 # Editors
 .idea/
 .vscode/

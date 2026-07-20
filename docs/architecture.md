@@ -28,4 +28,31 @@ Merchant name and category live only in `merchants`; transaction-specific attrib
 
 ## Milestone boundary
 
-This repository currently ends at PostgreSQL storage, import, validation, and learning queries. An API, frontend, Docker deployment, authentication, machine learning, and anomaly detection remain outside Milestone 2.
+Milestone 2 ends at PostgreSQL storage, import, validation, and learning queries.
+
+## Milestone 3 analytics flow
+
+```text
+CSV repository ---------+
+                        +--> immutable UTC Transaction models
+PostgreSQL repository --+          |
+                                   +--> pure deterministic metrics
+                                   +--> configurable explainable rules
+                                   +--> report composition
+                                              |
+                                              +--> terminal
+                                              +--> deterministic JSON
+                                              +--> staged CSV export set
+```
+
+The repository protocol isolates file/database access from analytics. Both repositories produce the same domain objects and deterministic ordering. Business functions perform no I/O and can be tested with small explicit fixtures.
+
+Approved records represent completed value. Declined, pending, and reversed records remain visible as operational activity but never become approved spend. Reversed amounts are reported separately because the source has no original-transaction link.
+
+Global UTC daily metrics fill missing dates before inclusive trailing 7-day and 30-day calculations. Anomaly rules use versioned configuration, deterministic IDs, measurable evidence, and stable ordering. They produce review flags, not fraud claims.
+
+No database migration was needed for Milestone 3. The existing normalized tables already contain every required analytical field.
+
+## Current milestone boundary
+
+This repository now ends at local analytics, explainable anomaly flags, and report exports. A web dashboard, API, authentication, machine learning, external AI services, automated enforcement, and production deployment remain outside Milestone 3.
