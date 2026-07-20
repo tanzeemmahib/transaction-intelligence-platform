@@ -11,6 +11,8 @@ dist/
 
 # Test and tool caches
 .pytest_cache/
+.pytest-cache/
+.pytest-tmp/
 .coverage
 htmlcov/
 

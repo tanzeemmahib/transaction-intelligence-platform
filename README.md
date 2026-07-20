@@ -1,12 +1,13 @@
 # Transaction Intelligence Platform
 
-This is a learning project for Python, SQL, backend engineering, testing, data analytics, and fintech system design. Milestone 1 is a tested Python program that generates realistic-looking but **completely fictional** Canadian financial transactions and exports them to CSV.
+This is a learning project for Python, SQL, backend engineering, testing, data analytics, and fintech system design. It generates realistic-looking but **completely fictional** Canadian financial transactions, stores them safely in PostgreSQL, and provides beginner-friendly validation and analysis tools.
 
 ## Milestone status
 
-**Milestone 1: complete.** This repository currently contains only the synthetic transaction generator and its tests. It does not yet contain a database, API, frontend, Docker setup, authentication, machine learning, or anomaly detection.
+- **Milestone 1: complete.** Tested deterministic CSV transaction generator.
+- **Milestone 2: implemented.** Normalized PostgreSQL schema, atomic CSV importer, validation command, indexes, SQL learning queries, offline tests, and opt-in live integration tests.
 
-The next milestone will introduce PostgreSQL and SQL fundamentals. It is described below but is not implemented yet.
+Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). The project still does not include an API, frontend implementation, production Docker setup, authentication, machine learning, or anomaly detection.
 
 ## Project structure
 
@@ -20,15 +21,26 @@ transaction-intelligence-platform/
 │   └── tests/
 │       ├── __init__.py
 │       └── test_transaction_generator.py
+├── database/
+│   ├── migrations/          # PostgreSQL tables, constraints, and indexes
+│   ├── queries/             # Beginner and analytical SQL examples
+│   ├── scripts/             # Migration, import, and validation commands
+│   ├── tests/               # Offline and opt-in PostgreSQL tests
+│   ├── config.py
+│   ├── csv_import.py
+│   └── README.md
 ├── data/
 │   └── generated/
 │       └── .gitkeep
+├── .env.example
 ├── .gitignore
+├── pytest.ini
 ├── README.md
+├── requirements.txt
 └── requirements-dev.txt
 ```
 
-`requirements-dev.txt` is one small addition to the requested structure. It records pytest as a development dependency so another learner can recreate the test environment. The generator itself uses only the Python standard library.
+The generator uses only the Python standard library. `requirements.txt` records psycopg 3 for PostgreSQL access, while `requirements-dev.txt` adds pytest.
 
 ## Environment setup
 
@@ -111,10 +123,30 @@ Generated CSV files are ignored by Git, while `data/generated/.gitkeep` preserve
 
 ## Tests
 
-The pytest suite verifies row counts, unique IDs, deterministic output, seed differences, integer money, UTC timestamps, enum-like values, schema headers, invalid inputs, automatic directory creation, absence of sensitive fields, internal consistency, and a fast 10,000-row generation run.
+The pytest suite verifies Milestone 1 generation plus CSV parsing, header validation, enum rules, integer cents, UTC timestamps, duplicate detection, safe URL configuration, CLI parsing, database validation logic, and SQL migration contracts. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
 
-## Limitations and next milestone
+## PostgreSQL quick start
 
-This generator is suitable for learning and local development, not for financial forecasting. Its distributions are deliberately understandable rather than calibrated from real customer data. It does not model balances, refunds linked to original purchases, time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
+Install dependencies, configure a database URL, then apply migrations:
 
-Milestone 2 will load generated data into PostgreSQL and teach tables, data types, constraints, indexes, inserts, queries, aggregations, and joins. No Milestone 2 code has been added yet.
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:DATABASE_URL = "postgresql://tip_app:YOUR_URL_ENCODED_PASSWORD@localhost:5432/transaction_intelligence"
+.\.venv\Scripts\python.exe -m database.scripts.apply_migrations --database-url $env:DATABASE_URL
+```
+
+Generate, import, and validate 1,000 synthetic transactions:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.transaction_generator --count 1000 --seed 42 --output data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m database.scripts.load_transactions --input data\generated\transactions_1000.csv --database-url $env:DATABASE_URL
+.\.venv\Scripts\python.exe -m database.scripts.validate_database --database-url $env:DATABASE_URL --expected-count 1000
+```
+
+See [database/README.md](database/README.md) for first-time PostgreSQL setup, schema concepts, PowerShell troubleshooting, example queries, integration tests, and safe manual reset instructions.
+
+## Limitations and future milestones
+
+This project is suitable for learning and local development, not financial forecasting or production payment processing. Its distributions are deliberately understandable rather than calibrated from real customer data. It does not model balances, linked refunds, time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
+
+Future milestones may add a backend API and application layer. They are not implemented here.
