@@ -1,0 +1,39 @@
+name: Feature request
+description: Propose a focused improvement consistent with the synthetic learning project.
+title: "feat: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: Explain the problem before the implementation. Real financial data and major product expansions need a separate design review.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or learning goal
+      description: What user need or engineering lesson would this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the smallest coherent change and where it belongs.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance evidence
+      description: What tests, measurements, or documentation would prove the change works?
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: The proposal preserves synthetic-only data and explainable financial semantics.
+          required: true
+        - label: The proposal does not claim anomalies are confirmed fraud.
+          required: true

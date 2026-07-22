@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a reproducible problem using synthetic data.
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Do not include secrets, private URLs, personal data, or real financial records. Use synthetic examples only.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and why it appears incorrect.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Include the smallest command, endpoint, or dashboard flow that reproduces the issue.
+      placeholder: |
+        1. Generate the seed-42 CSV
+        2. Run ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      placeholder: v1.0.0 or commit hash
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Generator
+        - PostgreSQL workflow
+        - Analytics or anomaly rules
+        - API
+        - Dashboard
+        - Documentation or CI
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: This report contains synthetic data only and no secret or private information.
+          required: true
