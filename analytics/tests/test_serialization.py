@@ -9,8 +9,14 @@ from pathlib import Path
 
 import pytest
 
+import analytics.serialization as serialization
 from analytics.reports import build_report
-from analytics.serialization import ExportError, export_report, report_to_json
+from analytics.serialization import (
+    ExportError,
+    export_report,
+    report_export_contents,
+    report_to_json,
+)
 from analytics.tests.factories import make_transaction
 
 
@@ -43,6 +49,18 @@ def test_json_parses_and_decimal_values_are_strings() -> None:
     assert data["summary"]["average_amount_cents"] == "151.50"
 
 
+def test_export_contents_are_available_without_filesystem_writes() -> None:
+    contents = report_export_contents(sample_report())
+    assert tuple(sorted(contents)) == (
+        "anomalies.csv",
+        "customers.csv",
+        "daily_metrics.csv",
+        "merchants.csv",
+        "report.json",
+        "summary.csv",
+    )
+
+
 def test_export_writes_all_named_parseable_files(tmp_path) -> None:
     output = tmp_path / "report"
     paths = export_report(sample_report(), output)
@@ -58,6 +76,24 @@ def test_export_writes_all_named_parseable_files(tmp_path) -> None:
     for filename in ("summary.csv", "customers.csv", "merchants.csv", "daily_metrics.csv", "anomalies.csv"):
         with (output / filename).open(encoding="utf-8", newline="") as csv_file:
             assert csv.DictReader(csv_file).fieldnames is not None
+
+
+def test_export_retries_one_transient_permission_error(tmp_path, monkeypatch) -> None:
+    output = tmp_path / "report"
+    original_replace = serialization.os.replace
+    call_count = 0
+
+    def intermittently_locked(source, destination):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            raise PermissionError("simulated transient Windows lock")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(serialization.os, "replace", intermittently_locked)
+    export_report(sample_report(), output)
+    assert call_count >= 2
+    assert (output / "report.json").is_file()
 
 
 def test_export_refuses_existing_directory_without_overwrite(tmp_path) -> None:
