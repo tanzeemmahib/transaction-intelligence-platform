@@ -55,4 +55,34 @@ No database migration was needed for Milestone 3. The existing normalized tables
 
 ## Current milestone boundary
 
-This repository now ends at local analytics, explainable anomaly flags, and report exports. A web dashboard, API, authentication, machine learning, external AI services, automated enforcement, and production deployment remain outside Milestone 3.
+Milestone 3 ends at local analytics, explainable anomaly flags, and report exports.
+
+## Web application flow
+
+```text
+TIP_DATA_SOURCE=csv (default) --> CsvTransactionRepository -------+
+                                                                 |
+TIP_DATA_SOURCE=postgresql ----> PostgresTransactionRepository ---+
+                                                                 v
+                                                   immutable startup snapshot
+                                                                 |
+                                      validated server-side transaction filters
+                                                                 |
+                                      bounded filter-keyed report cache
+                                                                 |
+                                           Milestone 3 build_report()
+                                                                 |
+                      +-------------------+----------------------+------------------+
+                      v                   v                      v                  v
+                typed JSON API      deterministic files    dashboard data     anomaly detail
+```
+
+The web layer does not reimplement approved-value, customer, merchant, time-series, or anomaly calculations. It filters immutable `Transaction` objects, invokes the existing report builder, and maps typed domain results into explicit HTTP contracts.
+
+CSV is the default local source. PostgreSQL must be selected explicitly and never falls back to CSV after a connection or configuration failure. The source is loaded once at startup. Reports are cached by the complete immutable filter key with a bounded least-recently-used policy; different filter sets cannot reuse incorrect results.
+
+The browser contains presentation behavior only: API calls, integer-safe CAD formatting, SVG geometry, tables, disclosure controls, and visible state management. It does not calculate financial totals, rates, favorites, rolling windows, or anomaly rules.
+
+## Current boundary
+
+The repository now includes a read-only local API and dashboard. Authentication, authorization, production deployment, TLS termination, cross-user isolation, case management, writes, machine learning, external AI services, and automated enforcement remain out of scope.

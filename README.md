@@ -1,14 +1,15 @@
 # Transaction Intelligence Platform
 
-This is a learning project for Python, SQL, backend engineering, testing, data analytics, and fintech system design. It generates realistic-looking but **completely fictional** Canadian financial transactions, stores them safely in PostgreSQL, and provides beginner-friendly validation and analysis tools.
+This is a learning project for Python, SQL, backend engineering, testing, data analytics, API design, and fintech system design. It generates realistic-looking but **completely fictional** Canadian financial transactions, stores them safely in PostgreSQL, and provides validation, analytics, and a local review dashboard.
 
 ## Milestone status
 
 - **Milestone 1: complete.** Tested deterministic CSV transaction generator.
 - **Milestone 2: implemented.** Normalized PostgreSQL schema, atomic CSV importer, validation command, indexes, SQL learning queries, offline tests, and opt-in live integration tests.
 - **Milestone 3: implemented.** Typed transaction analytics, customer/merchant/time metrics, eight explainable anomaly rules, deterministic reports, and CSV/PostgreSQL repository modes.
+- **Web application: implemented.** Typed FastAPI endpoints and a responsive local dashboard that reuse the Milestone 3 engine.
 
-Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). Analytics concepts and commands are documented in [docs/analytics.md](docs/analytics.md). The project still does not include an API, frontend implementation, dashboard, production Docker setup, authentication, or machine learning.
+Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). Analytics concepts are documented in [docs/analytics.md](docs/analytics.md), while [docs/web.md](docs/web.md) covers the API and dashboard. The project still does not include production deployment, authentication, automated enforcement, or machine learning.
 
 ## Project structure
 
@@ -40,6 +41,16 @@ transaction-intelligence-platform/
 │   ├── config.py
 │   ├── csv_import.py
 │   └── README.md
+├── web/
+│   ├── app.py                # FastAPI routes and sanitized errors
+│   ├── config.py             # CSV/PostgreSQL runtime settings
+│   ├── filters.py            # Pure validated transaction filtering
+│   ├── service.py            # Immutable snapshot and bounded cache
+│   ├── schemas.py            # Explicit API response contracts
+│   ├── presenters.py         # Domain-to-HTTP boundary mapping
+│   ├── cli.py                # Local server startup command
+│   ├── static/               # Semantic HTML, CSS, and JavaScript
+│   └── tests/
 ├── data/
 │   └── generated/
 │       └── .gitkeep
@@ -51,7 +62,7 @@ transaction-intelligence-platform/
 └── requirements-dev.txt
 ```
 
-The generator uses only the Python standard library. `requirements.txt` records psycopg 3 for PostgreSQL access, while `requirements-dev.txt` adds pytest.
+The generator uses only the Python standard library. `requirements.txt` records psycopg 3, FastAPI, and Uvicorn. `requirements-dev.txt` adds pytest and the HTTP test client.
 
 ## Environment setup
 
@@ -134,7 +145,7 @@ Generated CSV files are ignored by Git, while `data/generated/.gitkeep` preserve
 
 ## Tests
 
-The pytest suite verifies Milestone 1 generation; Milestone 2 CSV parsing, database contracts, and safe URL handling; and Milestone 3 typed metrics, rolling windows, every anomaly rule, deterministic serialization, CLI behavior, and repository boundaries. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
+The pytest suite verifies Milestone 1 generation; Milestone 2 CSV parsing, database contracts, and safe URL handling; Milestone 3 metrics and anomaly rules; and the web API, filtering, pagination, datasource selection, deterministic downloads, and dashboard HTML. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
 
 ## PostgreSQL quick start
 
@@ -177,8 +188,39 @@ PostgreSQL mode uses the same analytical interpretation:
 
 Reports treat only `approved` transactions as completed value. Rule-based anomalies are deterministic signals requiring review, never fraud verdicts. See [docs/analytics.md](docs/analytics.md) for every metric, threshold, tie-break, rolling-window rule, export format, and limitation.
 
+## API and dashboard quick start
+
+Generate the default local source if it is missing, then start the server:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.transaction_generator --count 1000 --seed 42 --output data\generated\transactions_1000.csv
+.\.venv\Scripts\python.exe -m web.cli
+```
+
+Open:
+
+- Dashboard: `http://127.0.0.1:8000`
+- Interactive API documentation: `http://127.0.0.1:8000/docs`
+- Health check: `http://127.0.0.1:8000/api/health`
+
+Use another CSV explicitly:
+
+```powershell
+.\.venv\Scripts\python.exe -m web.cli --csv data\generated\transactions_10000.csv
+```
+
+PostgreSQL is opt-in and never silently falls back to CSV:
+
+```powershell
+$env:TIP_DATA_SOURCE = "postgresql"
+$env:DATABASE_URL = "postgresql://tip_app:YOUR_URL_ENCODED_PASSWORD@localhost:5432/transaction_intelligence"
+.\.venv\Scripts\python.exe -m web.cli
+```
+
+See [docs/web.md](docs/web.md) for every endpoint, filter, environment variable, caching rule, and troubleshooting step.
+
 ## Limitations and future milestones
 
 This project is suitable for learning and local development, not financial forecasting or production payment processing. Its distributions are deliberately understandable rather than calibrated from real customer data. It does not model balances, linked refunds, time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
 
-Future milestones may add a backend API or dashboard. They are not implemented here, and Milestone 3 intentionally stops before either one.
+The web application is local and read-only. It has no login, authorization boundary, production hosting, background refresh, audit log, or case-management workflow. The next milestone should add deployment-readiness and authentication only after a deliberate threat model; it should not treat anomaly flags as automated decisions.
