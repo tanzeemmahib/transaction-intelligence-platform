@@ -124,3 +124,21 @@ Integration fixtures retain the existing random-schema isolation and delete only
 ## Current boundary
 
 The repository now includes a public-demo-ready read-only API/dashboard configuration and a manual hosting Blueprint, but this milestone did not deploy it. Authentication, authorization, cross-user isolation, case management, writes, machine learning, external AI services, distributed abuse prevention, and automated enforcement remain out of scope. See `docs/security.md` for the threat model.
+
+## v1.0 public presentation boundary
+
+The portfolio release adds documentation and verified media around the existing system without introducing another runtime layer:
+
+```mermaid
+flowchart TB
+    Owner["Repository owner"] -->|manual review and push| GH["GitHub repository"]
+    GH --> CI["Offline + PostgreSQL + Chromium workflow definitions"]
+    GH -->|manual Blueprint action| Render["Single fixed-CSV Render service"]
+    Render --> Browser["Read-only public dashboard"]
+    Browser -->|GET only| API["Hardened FastAPI boundary"]
+    API --> Snapshot["Immutable seed-42 analytics snapshot"]
+```
+
+Nothing in the repository pushes, releases, or deploys automatically. `render.yaml` has automatic deployment disabled and creates no database. The release screenshots in `docs/assets/` were captured from the real application using the fixed synthetic CSV and production-style local settings; they are documentation artifacts, not a separate mock interface.
+
+Future direction is tracked in [roadmap.md](roadmap.md). New write paths, real users, or sensitive data would cross the current trust boundary and require a fresh authentication, authorization, privacy, retention, audit, and operations design before implementation.
