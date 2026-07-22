@@ -11,13 +11,17 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class HealthResponse(ApiModel):
-    status: Literal["ok"]
+class LivenessResponse(ApiModel):
+    status: Literal["alive"]
+    version: str
+    build: str
+
+
+class ReadinessResponse(ApiModel):
+    status: Literal["ready"]
+    version: str
+    build: str
     source_type: str
-    source_identifier: str
-    transaction_count: int
-    reporting_timezone: Literal["UTC"] = "UTC"
-    cache_entries: int
 
 
 class ErrorResponse(ApiModel):

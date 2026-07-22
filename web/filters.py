@@ -49,13 +49,13 @@ class TransactionFilters:
         if self.start_date and self.end_date and self.start_date > self.end_date:
             raise FilterValidationError("start_date must be on or before end_date")
         if self.status is not None and self.status not in STATUSES:
-            raise FilterValidationError(f"unsupported status: {self.status}")
+            raise FilterValidationError("unsupported status")
         if self.category is not None and self.category not in SUPPORTED_CATEGORIES:
-            raise FilterValidationError(f"unsupported category: {self.category}")
+            raise FilterValidationError("unsupported category")
         if self.city is not None and self.city not in SUPPORTED_CITIES:
-            raise FilterValidationError(f"unsupported city: {self.city}")
+            raise FilterValidationError("unsupported city")
         if self.province is not None and self.province not in SUPPORTED_PROVINCES:
-            raise FilterValidationError(f"unsupported province: {self.province}")
+            raise FilterValidationError("unsupported province")
         if self.city and self.province and (self.city, self.province) not in SUPPORTED_LOCATIONS:
             raise FilterValidationError("city and province do not describe a supported location")
         for name in ("account_id", "merchant_id"):
@@ -71,11 +71,9 @@ class AnomalyFilters:
 
     def validate(self) -> None:
         if self.anomaly_type is not None and self.anomaly_type not in ANOMALY_TYPES:
-            raise FilterValidationError(f"unsupported anomaly_type: {self.anomaly_type}")
+            raise FilterValidationError("unsupported anomaly_type")
         if self.minimum_severity is not None and self.minimum_severity not in SEVERITIES:
-            raise FilterValidationError(
-                f"unsupported minimum_severity: {self.minimum_severity}"
-            )
+            raise FilterValidationError("unsupported minimum_severity")
 
 
 def filter_transactions(

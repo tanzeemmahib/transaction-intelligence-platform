@@ -17,12 +17,10 @@ def test_health_endpoint_reports_loaded_snapshot(client) -> None:
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {
-        "status": "ok",
+        "status": "ready",
+        "version": "1.1.0",
+        "build": "local",
         "source_type": "fixture",
-        "source_identifier": "fixture://web-tests",
-        "transaction_count": 5,
-        "reporting_timezone": "UTC",
-        "cache_entries": 0,
     }
 
 
@@ -60,7 +58,8 @@ def test_invalid_date_range_is_sanitized(client) -> None:
         params={"start_date": "2025-02-01", "end_date": "2025-01-01"},
     )
     assert response.status_code == 400
-    assert response.json() == {"detail": "start_date must be on or before end_date"}
+    assert response.json()["detail"] == "start_date must be on or before end_date"
+    assert response.json()["request_id"] == response.headers["x-request-id"]
     assert "Traceback" not in response.text
 
 
@@ -179,5 +178,6 @@ def test_postgresql_configuration_error_is_exposed_without_csv_fallback(
     with TestClient(create_app()) as unavailable_client:
         response = unavailable_client.get("/api/health")
         assert response.status_code == 503
-        assert "DATABASE_URL" in response.json()["detail"]
-        assert "csv" not in response.json()["detail"].lower()
+        assert response.json()["status"] == "unavailable"
+        assert "DATABASE_URL" not in response.text
+        assert "csv" not in response.text.lower()

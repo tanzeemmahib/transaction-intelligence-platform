@@ -62,13 +62,16 @@ def test_dashboard_still_renders_when_source_is_unavailable(monkeypatch) -> None
         assert degraded_client.get("/").status_code == 200
         health = degraded_client.get("/api/health")
         assert health.status_code == 503
-        assert health.json()["detail"] == "configured source is unavailable"
+        assert health.json()["status"] == "unavailable"
+        assert "configured source" not in health.text
 
 
 def test_openapi_documents_every_required_endpoint(client) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     for path in (
         "/api/health",
+        "/health/live",
+        "/health/ready",
         "/api/summary",
         "/api/customers",
         "/api/merchants",

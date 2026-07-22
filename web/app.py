@@ -11,6 +11,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from analytics.serialization import report_export_contents, report_to_json
 from web.config import WebConfigurationError, WebSettings
@@ -34,11 +36,13 @@ from web.schemas import (
     AnomalyResponse,
     CustomerPage,
     FilterOptionsResponse,
-    HealthResponse,
+    LivenessResponse,
     MerchantPage,
+    ReadinessResponse,
     SummaryResponse,
     TimeSeriesResponse,
 )
+from web.security import PublicDemoMiddleware
 from web.service import AnalyticsService, WebDataError
 
 
@@ -46,6 +50,7 @@ STATIC_DIRECTORY = Path(__file__).with_name("static")
 INDEX_PATH = STATIC_DIRECTORY / "index.html"
 MAX_PAGE_SIZE = 100
 ACCOUNT_FILTER_OPTION_LIMIT = 200
+APP_VERSION = "1.1.0"
 
 
 @dataclass
@@ -105,11 +110,14 @@ def create_app(
 ) -> FastAPI:
     configuration_error: str | None = None
     selected_settings = settings
-    if selected_settings is None and service is None:
+    if selected_settings is None and service is not None:
+        selected_settings = WebSettings(environment="test")
+    elif selected_settings is None:
         try:
             selected_settings = WebSettings.from_environment()
         except (WebConfigurationError, ValueError) as error:
             configuration_error = str(error)
+            selected_settings = WebSettings(environment="test")
 
     runtime = ApplicationState(
         settings=selected_settings,
@@ -124,14 +132,39 @@ def create_app(
 
     application = FastAPI(
         title="Transaction Intelligence API",
-        version="1.0.0",
+        version=APP_VERSION,
         description=(
             "Read-only analytics over completely synthetic Canadian transactions. "
             "Anomalies are review signals, not fraud conclusions."
         ),
+        debug=selected_settings.debug,
+        docs_url=None if selected_settings.environment == "production" else "/docs",
+        redoc_url=None if selected_settings.environment == "production" else "/redoc",
+        openapi_url=(
+            None if selected_settings.environment == "production" else "/openapi.json"
+        ),
         lifespan=lifespan,
     )
     application.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
+    application.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=list(selected_settings.allowed_hosts),
+    )
+    if selected_settings.cors_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(selected_settings.cors_origins),
+            allow_credentials=False,
+            allow_methods=["GET"],
+            allow_headers=["X-Request-ID"],
+            expose_headers=["X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
+            max_age=600,
+        )
+    application.add_middleware(
+        PublicDemoMiddleware,
+        settings=selected_settings,
+        service_provider=lambda: runtime.service,
+    )
 
     def require_service() -> AnalyticsService:
         if runtime.service is None:
@@ -139,17 +172,42 @@ def create_app(
         return runtime.service
 
     @application.exception_handler(FilterValidationError)
-    async def filter_error_handler(_: Request, error: FilterValidationError) -> JSONResponse:
-        return JSONResponse(status_code=400, content={"detail": str(error)})
+    async def filter_error_handler(
+        request: Request, error: FilterValidationError
+    ) -> JSONResponse:
+        request.state.error_category = "invalid_filter"
+        return JSONResponse(
+            status_code=400,
+            content={"detail": str(error), "request_id": request.state.request_id},
+        )
 
     @application.exception_handler(WebDataError)
-    async def data_error_handler(_: Request, error: WebDataError) -> JSONResponse:
-        return JSONResponse(status_code=503, content={"detail": str(error)})
+    async def data_error_handler(request: Request, error: WebDataError) -> JSONResponse:
+        request.state.error_category = "data_source_unavailable"
+        detail = (
+            "analytics source is unavailable"
+            if selected_settings.environment == "production"
+            else str(error)
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"detail": detail, "request_id": request.state.request_id},
+        )
+
+    @application.exception_handler(HTTPException)
+    async def http_error_handler(request: Request, error: HTTPException) -> JSONResponse:
+        request.state.error_category = f"http_{error.status_code}"
+        return JSONResponse(
+            status_code=error.status_code,
+            content={"detail": error.detail, "request_id": request.state.request_id},
+            headers=error.headers,
+        )
 
     @application.exception_handler(RequestValidationError)
     async def validation_error_handler(
-        _: Request, error: RequestValidationError
+        request: Request, error: RequestValidationError
     ) -> JSONResponse:
+        request.state.error_category = "request_validation"
         issues = [
             {
                 "field": ".".join(str(part) for part in issue["loc"] if part != "query"),
@@ -159,31 +217,63 @@ def create_app(
         ]
         return JSONResponse(
             status_code=422,
-            content={"detail": "Invalid request parameters", "errors": issues},
+            content={
+                "detail": "Invalid request parameters",
+                "errors": issues,
+                "request_id": request.state.request_id,
+            },
+        )
+
+    @application.exception_handler(Exception)
+    async def unexpected_error_handler(request: Request, _: Exception) -> JSONResponse:
+        request.state.error_category = "unexpected_error"
+        return JSONResponse(
+            status_code=500,
+            content={
+                "detail": "unexpected server error",
+                "request_id": request.state.request_id,
+            },
         )
 
     @application.get("/", include_in_schema=False)
     def dashboard() -> FileResponse:
         return FileResponse(INDEX_PATH, media_type="text/html")
 
-    @application.get("/api/health", response_model=HealthResponse)
-    def health() -> HealthResponse | JSONResponse:
+    @application.get("/health/live", response_model=LivenessResponse, tags=["health"])
+    def liveness() -> LivenessResponse:
+        return LivenessResponse(
+            status="alive",
+            version=APP_VERSION,
+            build=selected_settings.build_version,
+        )
+
+    def readiness_response(request: Request) -> ReadinessResponse | JSONResponse:
         if runtime.service is None:
+            request.state.error_category = "data_source_unavailable"
             return JSONResponse(
                 status_code=503,
                 content={
-                    "detail": runtime.load_error or "analytics source is not ready",
                     "status": "unavailable",
+                    "version": APP_VERSION,
+                    "build": selected_settings.build_version,
+                    "request_id": request.state.request_id,
                 },
             )
         loaded = runtime.service
-        return HealthResponse(
-            status="ok",
+        return ReadinessResponse(
+            status="ready",
+            version=APP_VERSION,
+            build=selected_settings.build_version,
             source_type=loaded.source_type,
-            source_identifier=loaded.source_identifier,
-            transaction_count=loaded.transaction_count,
-            cache_entries=loaded.cache_entries,
         )
+
+    @application.get("/health/ready", response_model=ReadinessResponse, tags=["health"])
+    def readiness(request: Request) -> ReadinessResponse | JSONResponse:
+        return readiness_response(request)
+
+    @application.get("/api/health", response_model=ReadinessResponse, tags=["health"])
+    def legacy_health(request: Request) -> ReadinessResponse | JSONResponse:
+        return readiness_response(request)
 
     @application.get("/api/summary", response_model=SummaryResponse)
     def summary(
@@ -287,6 +377,11 @@ def create_app(
         analytics: AnalyticsService = Depends(require_service),
     ) -> Response:
         content = report_to_json(analytics.filtered_report(filters, anomaly_filters))
+        if len(content.encode("utf-8")) > selected_settings.max_export_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail="report exceeds the public demo export limit",
+            )
         return Response(
             content=content,
             media_type="application/json",
@@ -306,8 +401,14 @@ def create_app(
         )
         if filename not in contents:
             raise HTTPException(status_code=404, detail="report export was not found")
+        content = contents[filename]
+        if len(content.encode("utf-8")) > selected_settings.max_export_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail="report exceeds the public demo export limit",
+            )
         return Response(
-            content=contents[filename],
+            content=content,
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )

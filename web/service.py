@@ -56,6 +56,8 @@ class AnalyticsService:
         self.cache_size = cache_size
         self._cache: OrderedDict[TransactionFilters, AnalyticsReport] = OrderedDict()
         self._cache_lock = Lock()
+        self._cache_hits = 0
+        self._cache_misses = 0
 
     @classmethod
     def from_settings(
@@ -67,11 +69,16 @@ class AnalyticsService:
         repository = settings.build_repository()
         try:
             transactions = repository.load_transactions()
-            source_identifier = (
-                _safe_csv_identifier(settings)
-                if settings.source_type == "csv"
-                else repository.source_identifier
-            )
+            if settings.environment == "production":
+                source_identifier = (
+                    "demo:seed-42" if settings.source_type == "csv" else "postgresql"
+                )
+            else:
+                source_identifier = (
+                    _safe_csv_identifier(settings)
+                    if settings.source_type == "csv"
+                    else repository.source_identifier
+                )
         except (CsvValidationError, OSError, ValueError) as error:
             if settings.source_type == "csv":
                 raise WebDataError(f"CSV analytics source is unavailable or invalid: {error}") from error
@@ -104,14 +111,23 @@ class AnalyticsService:
         with self._cache_lock:
             return len(self._cache)
 
+    @property
+    def cache_stats(self) -> tuple[int, int]:
+        """Return cumulative hit/miss counts for aggregate request logging."""
+
+        with self._cache_lock:
+            return self._cache_hits, self._cache_misses
+
     def report(self, filters: TransactionFilters | None = None) -> AnalyticsReport:
         selected_filters = filters or TransactionFilters()
         selected_filters.validate()
         with self._cache_lock:
             cached = self._cache.get(selected_filters)
             if cached is not None:
+                self._cache_hits += 1
                 self._cache.move_to_end(selected_filters)
                 return cached
+            self._cache_misses += 1
 
         selected = filter_transactions(self._transactions, selected_filters)
         report = build_report(

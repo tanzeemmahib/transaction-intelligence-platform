@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from database.config import DatabaseConfigurationError
-from web.app import create_app
+from web.app import APP_VERSION, create_app
 from web.config import WebConfigurationError, WebSettings
+from web.observability import configure_logging, log_application_event
 from web.service import AnalyticsService, WebDataError
 
 
@@ -33,8 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--database-url",
         help="PostgreSQL URL; prefer DATABASE_URL to keep credentials out of shell history",
     )
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=_port, default=8000)
+    parser.add_argument("--host", default=None, help="bind host; defaults to TIP_HOST")
+    parser.add_argument("--port", type=_port, default=None, help="bind port; defaults to PORT")
     return parser
 
 
@@ -53,20 +55,46 @@ def main(argv: Sequence[str] | None = None) -> int:
         OSError,
         ValueError,
     ) as error:
-        print(f"Web startup failed: {error}", file=sys.stderr)
+        detail = (
+            "production configuration or analytics source is invalid"
+            if os.environ.get("TIP_ENVIRONMENT", "development").strip().lower()
+            == "production"
+            else str(error)
+        )
+        print(f"Web startup failed: {detail}", file=sys.stderr)
         return 1
 
     import uvicorn
 
-    print(
-        f"Starting Transaction Intelligence at http://{args.host}:{args.port} "
-        f"using {service.source_type} data ({service.transaction_count:,} transactions)."
+    host = args.host or settings.host
+    port = args.port or settings.port
+    configure_logging(settings.log_level)
+    log_application_event(
+        "application_start",
+        environment=settings.environment,
+        version=APP_VERSION,
+        build=settings.build_version,
+        source_type=service.source_type,
+        transaction_count=service.transaction_count,
+        host=host,
+        port=port,
     )
+    if settings.environment != "production":
+        print(
+            f"Starting Transaction Intelligence at http://{host}:{port} "
+            f"using {service.source_type} data ({service.transaction_count:,} transactions)."
+        )
     uvicorn.run(
         create_app(settings=settings, service=service),
-        host=args.host,
-        port=args.port,
-        log_level="info",
+        host=host,
+        port=port,
+        log_level=settings.log_level.lower(),
+        access_log=False,
+        proxy_headers=settings.trust_proxy_headers,
+        forwarded_allow_ips=(
+            settings.forwarded_allow_ips if settings.trust_proxy_headers else ""
+        ),
+        server_header=False,
     )
     return 0
 
