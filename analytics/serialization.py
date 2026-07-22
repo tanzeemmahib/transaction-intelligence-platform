@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import fields, is_dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -19,6 +20,20 @@ from analytics.models import AnalyticsReport
 
 class ExportError(RuntimeError):
     """Raised when a report export would be unsafe or incomplete."""
+
+
+def _atomic_replace(source: str | Path, destination: str | Path) -> None:
+    """Retry transient Windows file locks without changing atomic replace semantics."""
+
+    attempts = 6
+    for attempt in range(attempts):
+        try:
+            os.replace(source, destination)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.02 * (2**attempt))
 
 
 def _iso_datetime(value: datetime) -> str:
@@ -224,7 +239,9 @@ def _anomalies_csv(report: AnalyticsReport) -> str:
     return _csv_text(headers, rows)
 
 
-def _export_contents(report: AnalyticsReport) -> dict[str, str]:
+def report_export_contents(report: AnalyticsReport) -> dict[str, str]:
+    """Return every deterministic report file without touching the filesystem."""
+
     return {
         "anomalies.csv": _anomalies_csv(report),
         "customers.csv": _customers_csv(report),
@@ -253,16 +270,16 @@ def export_report(
 
     output.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{output.name}-staging-", dir=output.parent))
-    contents = _export_contents(report)
+    contents = report_export_contents(report)
     try:
         for filename, text in contents.items():
             (staging / filename).write_text(text, encoding="utf-8", newline="")
 
         if not output.exists():
-            os.replace(staging, output)
+            _atomic_replace(staging, output)
         else:
             for filename in sorted(contents):
-                os.replace(staging / filename, output / filename)
+                _atomic_replace(staging / filename, output / filename)
             staging.rmdir()
     except Exception as error:
         raise ExportError(f"report export failed before completion: {error}") from error

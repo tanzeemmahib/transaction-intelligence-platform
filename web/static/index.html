@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore completely synthetic Canadian transaction analytics and explainable review signals.">
+  <title>Transaction Intelligence — Review Console</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#dashboard-main">Skip to dashboard</a>
+
+  <header class="masthead">
+    <div class="masthead__inner">
+      <a class="brand" href="/" aria-label="Transaction Intelligence home">
+        <span class="brand__mark" aria-hidden="true">TI</span>
+        <span>
+          <strong>Transaction Intelligence</strong>
+          <small>Review console / synthetic data</small>
+        </span>
+      </a>
+      <div class="source-status" id="source-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Connecting to local source…</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="dashboard-main" class="page-shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Payments operations / UTC reporting</p>
+        <h1 id="page-title">See the signal.<br><span>Inspect the evidence.</span></h1>
+      </div>
+      <div class="hero__note">
+        <p>Approved value, operational outcomes, geographic mix, and explainable anomaly signals—calculated by the validated Milestone 3 engine.</p>
+        <p class="synthetic-note"><strong>All records are fictional.</strong> Flags require human review; they are review signals, not fraud conclusions.</p>
+      </div>
+    </section>
+
+    <section class="filter-panel" aria-labelledby="filter-title">
+      <div class="section-heading section-heading--compact">
+        <div>
+          <p class="section-kicker">Scope</p>
+          <h2 id="filter-title">Filter the reviewed population</h2>
+        </div>
+        <button class="text-button" id="reset-filters" type="button">Reset filters</button>
+      </div>
+      <form id="filter-form" class="filter-grid">
+        <div class="field">
+          <label for="start-date">Start date</label>
+          <input id="start-date" name="start_date" type="date">
+        </div>
+        <div class="field">
+          <label for="end-date">End date</label>
+          <input id="end-date" name="end_date" type="date">
+        </div>
+        <div class="field">
+          <label for="status-filter">Transaction status</label>
+          <select id="status-filter" name="status"><option value="">All statuses</option></select>
+        </div>
+        <div class="field">
+          <label for="province-filter">Province or territory</label>
+          <select id="province-filter" name="province"><option value="">All provinces</option></select>
+        </div>
+        <div class="field">
+          <label for="city-filter">City</label>
+          <select id="city-filter" name="city"><option value="">All cities</option></select>
+        </div>
+        <div class="field">
+          <label for="category-filter">Merchant category</label>
+          <select id="category-filter" name="category"><option value="">All categories</option></select>
+        </div>
+        <div class="field">
+          <label for="anomaly-filter">Anomaly type</label>
+          <select id="anomaly-filter" name="anomaly_type"><option value="">All signal types</option></select>
+        </div>
+        <div class="field">
+          <label for="severity-filter">Minimum severity</label>
+          <select id="severity-filter" name="minimum_severity"><option value="">Any severity</option></select>
+        </div>
+        <button class="primary-button" type="submit">Apply filters</button>
+      </form>
+    </section>
+
+    <div id="app-status" class="app-status" role="status" aria-live="polite">Loading analytics…</div>
+    <section id="error-state" class="state-panel state-panel--error" role="alert" hidden>
+      <p class="state-panel__label">Source unavailable</p>
+      <h2>We could not load the analytics snapshot.</h2>
+      <p id="error-message">Check the local data-source configuration and try again.</p>
+      <button class="secondary-button" id="retry-button" type="button">Retry</button>
+    </section>
+    <section id="empty-state" class="state-panel" hidden>
+      <p class="state-panel__label">No matching records</p>
+      <h2>Try widening the current filters.</h2>
+      <p>No transaction was silently discarded; the selected population is empty.</p>
+    </section>
+
+    <div id="dashboard-content" hidden>
+      <section class="dashboard-section" aria-labelledby="overview-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">01 / Overview</p>
+            <h2 id="overview-title">Portfolio pulse</h2>
+          </div>
+          <p class="period-label" id="period-label">UTC period</p>
+        </div>
+        <div class="metric-grid">
+          <article class="metric-card metric-card--primary"><span>Approved value</span><strong id="metric-approved-value">—</strong><small>Completed transaction value</small></article>
+          <article class="metric-card"><span>Transactions</span><strong id="metric-total">—</strong><small>All operational records</small></article>
+          <article class="metric-card"><span>Approved</span><strong id="metric-approved">—</strong><small id="metric-approval-rate">— approval rate</small></article>
+          <article class="metric-card"><span>Reversals</span><strong id="metric-reversals">—</strong><small id="metric-reversal-value">—</small></article>
+          <article class="metric-card"><span>Customers</span><strong id="metric-customers">—</strong><small>Unique internal account IDs</small></article>
+          <article class="metric-card"><span>Merchant locations</span><strong id="metric-merchants">—</strong><small>Merchant + city + province</small></article>
+          <article class="metric-card metric-card--signal"><span>Review signals</span><strong id="metric-anomalies">—</strong><small>Explainable rule matches</small></article>
+        </div>
+      </section>
+
+      <section class="dashboard-section" aria-labelledby="trend-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">02 / Movement</p>
+            <h2 id="trend-title">Approved activity over time</h2>
+          </div>
+          <p>Zero-filled calendar days · UTC</p>
+        </div>
+        <div class="chart-grid">
+          <article class="panel">
+            <div class="panel__heading"><h3>Daily approved volume</h3><span>transaction count</span></div>
+            <div id="volume-chart" class="line-chart" aria-live="polite"></div>
+          </article>
+          <article class="panel">
+            <div class="panel__heading"><h3>Daily approved value</h3><span>CAD</span></div>
+            <div id="value-chart" class="line-chart" aria-live="polite"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dashboard-section" aria-labelledby="drivers-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">03 / Drivers</p>
+            <h2 id="drivers-title">Outcomes, geography, and leaders</h2>
+          </div>
+        </div>
+        <div class="analysis-grid">
+          <article class="panel">
+            <div class="panel__heading"><h3>Status distribution</h3><span>all records</span></div>
+            <div id="status-bars" class="bar-list"></div>
+          </article>
+          <article class="panel">
+            <div class="panel__heading"><h3>Province distribution</h3><span>transaction count</span></div>
+            <div id="province-bars" class="bar-list"></div>
+          </article>
+          <article class="panel panel--wide">
+            <div class="panel__heading"><h3>Highest-volume merchant locations</h3><span>approved value</span></div>
+            <div class="table-scroll" role="region" aria-label="Highest-volume merchant locations" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">Merchant location</th><th scope="col">Category</th><th scope="col">Approved</th><th scope="col">Value</th></tr></thead>
+                <tbody id="merchant-table"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="panel panel--wide">
+            <div class="panel__heading"><h3>Top customers</h3><span>approved spend</span></div>
+            <div class="table-scroll" role="region" aria-label="Top customers" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">Account</th><th scope="col">Approved</th><th scope="col">Spend</th><th scope="col">Approval rate</th></tr></thead>
+                <tbody id="customer-table"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dashboard-section" aria-labelledby="anomaly-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">04 / Review queue</p>
+            <h2 id="anomaly-title">Explainable anomaly signals</h2>
+          </div>
+          <p>Not proof of fraud</p>
+        </div>
+        <div class="anomaly-layout">
+          <article class="panel">
+            <div class="panel__heading"><h3>Signals by type</h3><span>filtered population</span></div>
+            <div id="anomaly-bars" class="bar-list"></div>
+          </article>
+          <div id="anomaly-feed" class="anomaly-feed" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="export-panel" aria-labelledby="export-title">
+        <div>
+          <p class="section-kicker">Reproducible handoff</p>
+          <h2 id="export-title">Download the current review set</h2>
+          <p>Exports use the same filters, deterministic ordering, integer cents, and rule configuration as this dashboard.</p>
+        </div>
+        <div class="export-actions">
+          <a id="export-json" class="secondary-button" href="/api/export/report.json">Full report JSON</a>
+          <a id="export-anomalies" class="secondary-button" href="/api/export/anomalies.csv">Anomalies CSV</a>
+          <a id="export-daily" class="secondary-button" href="/api/export/daily_metrics.csv">Daily metrics CSV</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Transaction Intelligence Platform · Local development milestone</p>
+    <p>Synthetic CAD transactions · UTC analytics · No automated enforcement</p>
+  </footer>
+</body>
+</html>
