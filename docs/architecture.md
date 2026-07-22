@@ -83,6 +83,44 @@ CSV is the default local source. PostgreSQL must be selected explicitly and neve
 
 The browser contains presentation behavior only: API calls, integer-safe CAD formatting, SVG geometry, tables, disclosure controls, and visible state management. It does not calculate financial totals, rates, favorites, rolling windows, or anomaly rules.
 
+## Public demo request flow
+
+```text
+managed TLS / reverse proxy
+          |
+          v
+explicit host + origin policy
+          |
+          v
+method, query, body, API/export rate limits
+          |
+          v
+typed route validation --> immutable seed-42 snapshot --> bounded report cache
+          |                                                |
+          +--------------- existing report builder <------+
+          |
+          v
+size-bounded JSON/CSV or semantic HTML
+          |
+          +--> security headers
+          +--> request ID
+          +--> one allow-listed structured log event
+```
+
+Production configuration fails closed: debug and API documentation are disabled, hosts are explicit, CSV mode is pinned to the deterministic demonstration path, and source overrides must come from server-side environment variables. Liveness proves only that the process answers; readiness proves that the configured immutable source loaded.
+
+The public runtime remains one read-only process. Its report cache and fixed-window rate limiter are deliberately bounded but process-local. Render terminates TLS and supplies the port; no database, disk, worker, user session, or secret is required for the fixed CSV demonstration.
+
+## Release validation architecture
+
+GitHub Actions separates three concerns:
+
+1. offline Python/API tests, compilation, JavaScript syntax, CLI smoke tests, repository hygiene, and whitespace checks;
+2. migrations and marked integration tests against an ephemeral PostgreSQL 16 service database whose name contains `test`;
+3. a real headless Chromium flow against a generated seed-42 CSV and live local Uvicorn process.
+
+Integration fixtures retain the existing random-schema isolation and delete only their own schema. The workflow has read-only repository permissions, uploads no transaction/report artifacts, and performs no deployment.
+
 ## Current boundary
 
-The repository now includes a read-only local API and dashboard. Authentication, authorization, production deployment, TLS termination, cross-user isolation, case management, writes, machine learning, external AI services, and automated enforcement remain out of scope.
+The repository now includes a public-demo-ready read-only API/dashboard configuration and a manual hosting Blueprint, but this milestone did not deploy it. Authentication, authorization, cross-user isolation, case management, writes, machine learning, external AI services, distributed abuse prevention, and automated enforcement remain out of scope. See `docs/security.md` for the threat model.

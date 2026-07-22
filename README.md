@@ -1,6 +1,30 @@
 # Transaction Intelligence Platform
 
-This is a learning project for Python, SQL, backend engineering, testing, data analytics, API design, and fintech system design. It generates realistic-looking but **completely fictional** Canadian financial transactions, stores them safely in PostgreSQL, and provides validation, analytics, and a local review dashboard.
+This is a portfolio project for Python, SQL, backend engineering, testing, analytics, API design, web security, and fintech system design. It generates **completely fictional** Canadian transactions, stores them in a normalized PostgreSQL model, calculates deterministic insights, and presents explainable review signals through a recruiter-facing read-only dashboard.
+
+The strongest engineering idea is reuse: one immutable, typed analytics domain powers terminal reports, deterministic JSON/CSV files, FastAPI endpoints, and the browser. Money remains integer cents, timestamps remain UTC-aware, and the frontend never reimplements financial or anomaly rules.
+
+## Portfolio proof points
+
+- Deterministic generator supporting 1 through 1,000,000 records, with a fixed 1,000-row seed-42 demo.
+- Normalized PostgreSQL schema with composite merchant-location identity, constraints, atomic import, indexes, validation, and isolated integration tests.
+- Exact integer-cent metrics plus eight configurable, versioned, explainable anomaly rules that produce review signals—not fraud verdicts.
+- Typed FastAPI API, accessible responsive dashboard, server-side filters, bounded pagination, and deterministic downloads.
+- Public-demo hardening: strict production configuration, trusted hosts, same-origin defaults, request/export bounds, rate limits, security headers, sanitized errors, request IDs, and structured logs.
+- Three-part CI: offline regression tests, real PostgreSQL service-container tests, and real Chromium recruiter-flow tests.
+
+Resume-ready summary: built an end-to-end Python transaction-intelligence platform with deterministic synthetic data, normalized PostgreSQL storage, exact financial analytics, eight explainable anomaly rules, a typed FastAPI/dashboard layer, public-demo security controls, isolated database CI, and automated Chromium release tests.
+
+```mermaid
+flowchart LR
+    G["Synthetic generator"] --> C["CSV snapshot"]
+    C --> R["Typed repository boundary"]
+    P["Normalized PostgreSQL"] --> R
+    R --> A["Deterministic analytics + anomaly rules"]
+    A --> CLI["CLI and report exports"]
+    A --> API["Read-only FastAPI"]
+    API --> UI["Accessible dashboard"]
+```
 
 ## Milestone status
 
@@ -8,8 +32,9 @@ This is a learning project for Python, SQL, backend engineering, testing, data a
 - **Milestone 2: implemented.** Normalized PostgreSQL schema, atomic CSV importer, validation command, indexes, SQL learning queries, offline tests, and opt-in live integration tests.
 - **Milestone 3: implemented.** Typed transaction analytics, customer/merchant/time metrics, eight explainable anomaly rules, deterministic reports, and CSV/PostgreSQL repository modes.
 - **Web application: implemented.** Typed FastAPI endpoints and a responsive local dashboard that reuse the Milestone 3 engine.
+- **Public demo release foundation: implemented.** Production configuration validation, security controls, structured observability, CI, real-browser release flows, and a manual Render Blueprint.
 
-Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). Analytics concepts are documented in [docs/analytics.md](docs/analytics.md), while [docs/web.md](docs/web.md) covers the API and dashboard. The project still does not include production deployment, authentication, automated enforcement, or machine learning.
+Live PostgreSQL validation requires a local server and is documented in [database/README.md](database/README.md). Analytics concepts are in [docs/analytics.md](docs/analytics.md); the [web guide](docs/web.md), [security model](docs/security.md), [deployment runbook](docs/deployment.md), and [90-second demo](docs/demo-script.md) cover the public presentation layer. No deployment was performed by this milestone.
 
 ## Project structure
 
@@ -45,24 +70,34 @@ transaction-intelligence-platform/
 │   ├── app.py                # FastAPI routes and sanitized errors
 │   ├── config.py             # CSV/PostgreSQL runtime settings
 │   ├── filters.py            # Pure validated transaction filtering
+│   ├── security.py           # Request bounds, rate limits, and headers
+│   ├── observability.py      # Allow-listed structured JSON logs
 │   ├── service.py            # Immutable snapshot and bounded cache
 │   ├── schemas.py            # Explicit API response contracts
 │   ├── presenters.py         # Domain-to-HTTP boundary mapping
 │   ├── cli.py                # Local server startup command
 │   ├── static/               # Semantic HTML, CSS, and JavaScript
 │   └── tests/
+├── e2e/                      # Real Chromium recruiter release flow
+├── scripts/                  # Repository hygiene validation
+├── docs/                     # Architecture, security, deployment, and demo guides
+├── .github/
+│   ├── workflows/ci.yml      # Offline, PostgreSQL, and browser CI jobs
+│   └── dependabot.yml        # Monthly reviewed dependency updates
 ├── data/
 │   └── generated/
 │       └── .gitkeep
 ├── .env.example
 ├── .gitignore
+├── .python-version
 ├── pytest.ini
+├── render.yaml               # Manual free-plan public-demo Blueprint
 ├── README.md
 ├── requirements.txt
 └── requirements-dev.txt
 ```
 
-The generator uses only the Python standard library. `requirements.txt` records psycopg 3, FastAPI, and Uvicorn. `requirements-dev.txt` adds pytest and the HTTP test client.
+The generator uses only the Python standard library. `requirements.txt` records psycopg 3, FastAPI, and Uvicorn. `requirements-dev.txt` adds pytest, the HTTP test client, and Playwright for a real Chromium release flow.
 
 ## Environment setup
 
@@ -143,9 +178,23 @@ Generated CSV files are ignored by Git, while `data/generated/.gitkeep` preserve
 3. **Separate generation, validation, writing, and CLI parsing.** Small focused functions are easier to understand, test, and reuse than one large script.
 4. **Make reproducibility independent of the clock.** A local `random.Random(seed)` instance and fixed date range ensure that the same inputs produce identical CSV contents.
 
-## Tests
+## Tests and continuous integration
 
-The pytest suite verifies Milestone 1 generation; Milestone 2 CSV parsing, database contracts, and safe URL handling; Milestone 3 metrics and anomaly rules; and the web API, filtering, pagination, datasource selection, deterministic downloads, and dashboard HTML. Live PostgreSQL tests run only when a safe `TEST_DATABASE_URL` is supplied.
+The pytest suite verifies Milestone 1 generation; Milestone 2 CSV parsing and database contracts; Milestone 3 metrics and anomaly rules; public configuration/security/observability; API parity; and the complete Chromium dashboard flow. PostgreSQL tests run only with a safe `TEST_DATABASE_URL` whose database name contains `test`.
+
+```powershell
+# All locally available checks
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m compileall -q backend database analytics web scripts
+node --check web\static\app.js
+.\.venv\Scripts\python.exe -m scripts.check_repository_hygiene
+
+# Install Chromium once, then run only the browser release flow
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m pytest -m e2e
+```
+
+GitHub Actions repeats offline checks, starts an ephemeral PostgreSQL 16 service for isolated integration tests, and installs Chromium for end-to-end tests. It does not deploy, upload generated reports, or connect to a production database.
 
 ## PostgreSQL quick start
 
@@ -201,7 +250,8 @@ Open:
 
 - Dashboard: `http://127.0.0.1:8000`
 - Interactive API documentation: `http://127.0.0.1:8000/docs`
-- Health check: `http://127.0.0.1:8000/api/health`
+- Liveness: `http://127.0.0.1:8000/health/live`
+- Readiness: `http://127.0.0.1:8000/health/ready`
 
 Use another CSV explicitly:
 
@@ -219,8 +269,14 @@ $env:DATABASE_URL = "postgresql://tip_app:YOUR_URL_ENCODED_PASSWORD@localhost:54
 
 See [docs/web.md](docs/web.md) for every endpoint, filter, environment variable, caching rule, and troubleshooting step.
 
+## Public demo release
+
+`render.yaml` describes one native Python free-plan web service with manual deployment. Its build creates the fixed seed-42 CSV; it provisions no database or paid resource. Production mode disables interactive API docs, rejects debug mode and arbitrary source overrides, requires an explicit trusted host, adds security headers and rate limits, and exposes minimal liveness/readiness metadata.
+
+This work was **not deployed** and nothing was pushed by the implementation task. An account owner can review the provider's current terms and follow [docs/deployment.md](docs/deployment.md). Use [docs/demo-script.md](docs/demo-script.md) for a concise recruiter walkthrough and [docs/security.md](docs/security.md) for the threat model and honest limitations.
+
 ## Limitations and future milestones
 
-This project is suitable for learning and local development, not financial forecasting or production payment processing. Its distributions are deliberately understandable rather than calibrated from real customer data. It does not model balances, linked refunds, time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
+This project is suitable for learning and a synthetic-data portfolio demo, not financial forecasting or production payment processing. Its distributions are understandable rather than calibrated from customer data. It does not model balances, linked refunds, local reporting time zones, seasonality, or merchant-specific geography. The fixed timestamps are historical by design.
 
-The web application is local and read-only. It has no login, authorization boundary, production hosting, background refresh, audit log, or case-management workflow. The next milestone should add deployment-readiness and authentication only after a deliberate threat model; it should not treat anomaly flags as automated decisions.
+The public profile is intentionally read-only and contains no sensitive data, login, write workflow, case management, scheduled refresh, distributed rate limiting, service-level objective, or automated enforcement. Its next milestone should be a small reviewer workflow with authentication and an auditable disposition trail in an isolated development environment—not machine learning or a dashboard rewrite.

@@ -1,6 +1,6 @@
-# Local Analytics API and Dashboard
+# Analytics API and Recruiter Dashboard
 
-The web application is a small read-only presentation layer over the tested Milestone 3 analytics engine. It is designed for local learning and recruiter review, not production payment operations.
+The web application is a small read-only presentation layer over the tested Milestone 3 analytics engine. It supports local learning and a hardened synthetic-data public demo; it is not a production payment operation.
 
 Every displayed record is synthetic. An anomaly is a deterministic **review signal**, not proof of fraud and not an automated decision.
 
@@ -34,7 +34,11 @@ Useful URLs:
 | `/` | Responsive analytics dashboard |
 | `/docs` | Interactive OpenAPI documentation |
 | `/openapi.json` | Machine-readable API contract |
-| `/api/health` | Source and snapshot health |
+| `/health/live` | Minimal process liveness |
+| `/health/ready` | Minimal source readiness |
+| `/api/health` | Compatibility alias for readiness |
+
+Interactive documentation is development-only. Production mode returns `404` for `/docs`, `/redoc`, and `/openapi.json`.
 
 The startup command validates and loads the source before starting Uvicorn. Expected configuration failures produce a concise `Web startup failed:` message without a traceback or complete database URL.
 
@@ -82,10 +86,27 @@ Do not place real credentials in source files. Prefer `DATABASE_URL` over `--dat
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `TIP_ENVIRONMENT` | `development` | `development`, `test`, or strict `production` |
 | `TIP_DATA_SOURCE` | `csv` | `csv` or `postgresql` |
-| `TIP_CSV_PATH` | `data/generated/transactions_1000.csv` | Local CSV source |
+| `TIP_CSV_PATH` | `data/generated/transactions_1000.csv` | CSV source; fixed to this path in production |
 | `TIP_REPORT_CACHE_SIZE` | `128` | Maximum distinct filter reports, 1-1024 |
 | `DATABASE_URL` | none | Required only for PostgreSQL mode |
+| `TIP_ALLOWED_HOSTS` | local hosts in development | Comma-separated hostnames; explicit and required in production |
+| `TIP_CORS_ORIGINS` | none | Exact browser origins; HTTPS-only in production |
+| `TIP_RATE_LIMIT_ENABLED` | `true` | Enable the process-local limiter |
+| `TIP_RATE_LIMIT_REQUESTS` | `240` | General API requests per client/window |
+| `TIP_EXPORT_RATE_LIMIT_REQUESTS` | `30` | Export requests per client/window; cannot exceed the general limit |
+| `TIP_RATE_LIMIT_WINDOW_SECONDS` | `60` | Fixed-window duration, 1-3600 seconds |
+| `TIP_MAX_QUERY_STRING_BYTES` | `2048` | Maximum encoded query size |
+| `TIP_MAX_REQUEST_BODY_BYTES` | `16384` | Maximum declared body size (the API remains read-only) |
+| `TIP_MAX_EXPORT_BYTES` | `5000000` | Maximum generated export size |
+| `TIP_HOST` | `127.0.0.1` locally | Bind address; production defaults to `0.0.0.0` |
+| `TIP_PORT` / `PORT` | `8000` | Listening port; `TIP_PORT` takes precedence |
+| `TIP_DEBUG` | `false` | Debug mode; rejected in production |
+| `TIP_TRUST_PROXY_HEADERS` | `false` | Trust configured proxy headers |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Uvicorn proxy allow-list |
+| `TIP_BUILD_VERSION` | `local` | Safe 1-64 character release label shown by health checks |
+| `TIP_LOG_LEVEL` | `INFO` | Standard Python log level |
 
 `.env.example` contains placeholders only. Python does not automatically load `.env`; set variables in PowerShell or use your own safe environment tooling.
 
@@ -93,7 +114,9 @@ Do not place real credentials in source files. Prefer `DATABASE_URL` over `--dat
 
 | Endpoint | Response |
 | --- | --- |
-| `GET /api/health` | Snapshot source, safe identifier, row count, cache size |
+| `GET /health/live` | Status, application version, and build label |
+| `GET /health/ready` | Liveness fields plus configured source type when loaded |
+| `GET /api/health` | Compatibility alias for readiness |
 | `GET /api/summary` | Overview metrics plus status/province distributions |
 | `GET /api/customers` | Paginated customer metrics |
 | `GET /api/merchants` | Paginated merchant-location metrics |
@@ -186,10 +209,29 @@ Run everything:
 node --check web\static\app.js
 ```
 
+Install Chromium once and run the release flow:
+
+```powershell
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m pytest -m e2e
+```
+
+The browser suite starts a real local server, generates its own seed-42 fixture, and verifies headline metrics, filtering/reset/empty state, expandable anomaly evidence, JSON download, safe API failures, and page-level overflow at 320, 375, and 768 pixels.
+
 PostgreSQL integration tests still require a safe `TEST_DATABASE_URL` whose database name contains `test`.
+
+## Production profile and security
+
+`TIP_ENVIRONMENT=production` fails startup when debug is enabled, an explicit allowed host is absent, an arbitrary CSV path is selected, or a command-line source override is attempted. Production disables interactive API docs. Every response receives CSP, frame, MIME, referrer, permissions, cross-origin isolation, request-ID, and cache-policy headers; HSTS is added in production.
+
+Dashboard HTML, health, and API responses use `Cache-Control: no-store`. Versioned-by-deployment CSS and JavaScript under `/static/` may be cached for one hour; a new deploy replaces the running service and old assets naturally age out.
+
+Only `GET`, `HEAD`, and `OPTIONS` are accepted. Same-origin is the default browser policy, CORS is an exact optional allow-list, pagination is capped at 100, requests/exports are separately rate-limited, and generated exports are size-bounded. Expected and unexpected errors are sanitized. Structured request logs use route templates and omit query values, headers, bodies, records, filesystem paths, and database URLs.
+
+See [security.md](security.md) for the threat model and [deployment.md](deployment.md) for the manual Render runbook.
 
 ## Deployment status and limitations
 
-The application is not deployed. It binds to `127.0.0.1` by default and is intended for one local learner/reviewer.
+The application was not deployed by this milestone. It binds to `127.0.0.1` by default; `render.yaml` is an account-owner-operated, manual-deploy Blueprint for one fixed-CSV service and no database.
 
-It does not provide authentication, authorization, TLS, multi-user isolation, rate limiting, security headers for public hosting, an audit log, write APIs, case management, scheduled refresh, or production observability. Do not expose it to an untrusted network without designing and testing those controls first.
+It has no authentication, authorization, multi-user isolation, audit trail, write APIs, case management, scheduled refresh, distributed rate limiter, alerting, or uptime guarantee. The in-process protections are proportionate to an immutable synthetic portfolio demo, not sensitive financial data.
