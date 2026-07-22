@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  offline:
+    name: Offline Python and web checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run non-database unit and API tests
+        run: python -m pytest -m "not integration and not e2e"
+      - name: Compile Python packages
+        run: python -m compileall -q backend database analytics web scripts
+      - name: Validate browser JavaScript syntax
+        run: node --check web/static/app.js
+      - name: Smoke-test command-line interfaces
+        run: |
+          python -m web.cli --help
+          python -m analytics.cli --help
+      - name: Check repository hygiene
+        run: python -m scripts.check_repository_hygiene
+      - name: Check whitespace
+        run: git diff --check
+
+  postgresql:
+    name: Isolated PostgreSQL integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tip_test
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: transaction_intelligence_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://tip_test:ci-only-password@127.0.0.1:5432/transaction_intelligence_test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Apply migrations and run isolated integration tests
+        run: python -m pytest -m integration
+
+  e2e:
+    name: Chromium release flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Install Chromium runtime
+        run: python -m playwright install --with-deps chromium
+      - name: Generate fixed demonstration dataset
+        run: >-
+          python -m backend.app.transaction_generator
+          --count 1000 --seed 42
+          --output data/generated/transactions_1000.csv
+      - name: Run browser release tests
+        run: python -m pytest -m e2e

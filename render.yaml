@@ -1,0 +1,43 @@
+services:
+  - type: web
+    runtime: python
+    name: transaction-intelligence-platform
+    plan: free
+    buildCommand: >-
+      pip install -r requirements.txt &&
+      python -m backend.app.transaction_generator
+      --count 1000 --seed 42
+      --output data/generated/transactions_1000.csv
+    startCommand: python -m web.cli
+    healthCheckPath: /health/ready
+    autoDeployTrigger: off
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: TIP_ENVIRONMENT
+        value: production
+      - key: TIP_DATA_SOURCE
+        value: csv
+      - key: TIP_CSV_PATH
+        value: data/generated/transactions_1000.csv
+      - key: TIP_ALLOWED_HOSTS
+        value: transaction-intelligence-platform.onrender.com
+      - key: TIP_HOST
+        value: 0.0.0.0
+      - key: TIP_DEBUG
+        value: "false"
+      - key: TIP_TRUST_PROXY_HEADERS
+        value: "false"
+      - key: TIP_REPORT_CACHE_SIZE
+        value: "128"
+      - key: TIP_RATE_LIMIT_REQUESTS
+        value: "120"
+      - key: TIP_EXPORT_RATE_LIMIT_REQUESTS
+        value: "10"
+      - key: TIP_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+      - key: TIP_MAX_EXPORT_BYTES
+        value: "5000000"
+      - key: TIP_BUILD_VERSION
+        value: render-blueprint
+      - key: TIP_LOG_LEVEL
+        value: INFO

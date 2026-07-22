@@ -80,7 +80,7 @@ def test_database_repository_error_does_not_expose_credentials(monkeypatch) -> N
     monkeypatch.setattr(WebSettings, "build_repository", lambda self: BrokenRepository())
     settings = WebSettings(
         source_type="postgresql",
-        database_url=f"postgresql://user:{secret}@localhost/test",
+        database_url=f"postgresql://user:{secret}@localhost/test",  # HYGIENE_TEST_FIXTURE
     )
     with pytest.raises(WebDataError) as error_info:
         AnalyticsService.from_settings(settings)
